@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   analyzeDigitSequence,
-  benjaminiHochberg,
+  benjaminiYekutieli,
   binomialUpperTail,
   wilsonLowerBound
 } from './PrngResearchService.js';
 
-test('Benjamini-Hochberg adjusted values are bounded and monotonic by p-value rank', () => {
-  const adjusted = benjaminiHochberg([{ p: 0.01 }, { p: 0.04 }, { p: 0.03 }]);
+test('Benjamini-Yekutieli adjusted values are bounded and monotonic by p-value rank', () => {
+  const adjusted = benjaminiYekutieli([{ p: 0.01 }, { p: 0.04 }, { p: 0.03 }]);
   assert.equal(adjusted.length, 3);
   assert.ok(adjusted.every(value => value >= 0 && value <= 1));
   assert.ok(adjusted[0] <= adjusted[2]);
