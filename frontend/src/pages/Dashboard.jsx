@@ -31,6 +31,7 @@ const REQUIRED_TICKS = 30;
 export default function Dashboard() {
   const [prngResearch, setPrngResearch] = useState([]);
   const [prngScanBusy, setPrngScanBusy] = useState(false);
+  const prngScanActive = useRef(false);
   const verifiedPrngAlerts = useRef(new Set());
   const researchInitialized = useRef(false);
 
@@ -135,6 +136,10 @@ export default function Dashboard() {
         verifiedPrngAlerts.current = nextKeys;
         researchInitialized.current = true;
         setPrngResearch(results);
+        if (prngScanActive.current && results.every(row => row.status !== 'SCANNING')) {
+          prngScanActive.current = false;
+          setPrngScanBusy(false);
+        }
       } catch (error) {
         console.error('PRNG research status unavailable:', error);
       }
@@ -155,11 +160,12 @@ export default function Dashboard() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Unable to start PRNG scan');
+      prngScanActive.current = true;
     } catch (error) {
       console.error('PRNG scan could not start:', error);
       window.alert(error.message);
-    } finally {
       setPrngScanBusy(false);
+      prngScanActive.current = false;
     }
   }
 
@@ -835,7 +841,7 @@ export default function Dashboard() {
             <div style={styles.prngSubtitle}>Historical output-anomaly testing · discovery and two separate holdout checks</div>
           </div>
           <button type="button" style={styles.prngButton} onClick={startPrngScan} disabled={prngScanBusy}>
-            {prngScanBusy ? 'Starting…' : 'Run PRNG scan'}
+            {prngScanBusy ? 'Scanning…' : 'Run PRNG scan'}
           </button>
         </div>
         {prngResearch.length === 0 ? (
