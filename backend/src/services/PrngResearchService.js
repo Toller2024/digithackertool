@@ -66,7 +66,6 @@ function buildCandidates(digits, discoveryEnd) {
     if (row.total < MIN_DISCOVERY_CONTEXTS) continue;
     for (let nextDigit = 0; nextDigit < 10; nextDigit++) {
       const hits = row.counts[nextDigit];
-      if (hits < MIN_DISCOVERY_HITS) continue;
       const p = binomialUpperTail(hits, row.total);
       candidates.push({
         context: row.context,
@@ -118,7 +117,7 @@ export function analyzeDigitSequence(digits) {
       wilsonLowerBound(c.b.hits, c.b.samples) > BASELINE;
     const lift = c.discoveryRate / BASELINE;
     let status = 'REJECTED';
-    if (c.discoveryAdjustedPValue >= ADJUSTED_ALPHA || lift < MIN_LIFT) status = 'REJECTED';
+    if (c.discoveryHits < MIN_DISCOVERY_HITS || c.discoveryAdjustedPValue >= ADJUSTED_ALPHA || lift < MIN_LIFT) status = 'REJECTED';
     else if (!enough) status = 'VALIDATING';
     else if (adjustedA[index] < ADJUSTED_ALPHA && adjustedB[index] < ADJUSTED_ALPHA && repeatable) status = 'JACKPOT VERIFIED';
     else status = 'JACKPOT CANDIDATE';
