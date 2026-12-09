@@ -11,6 +11,8 @@ const MIN_VALIDATION_HITS = 10;
 const MAX_RETURNED_CANDIDATES = 100;
 const ADJUSTED_ALPHA = 0.01;
 const MIN_LIFT = 1.5;
+const VERIFIED_CANDIDATE_CACHE_TTL_MS = 30 * 1000;
+const verifiedCandidateCache = new Map();
 
 export function wilsonLowerBound(successes, total, z = 1.96) {
   if (!Number.isFinite(total) || total <= 0) return 0;
@@ -175,8 +177,19 @@ export async function getPrngResearchStatus() {
 
 export async function getVerifiedPrngCandidate(symbol, context) {
   if (!Array.isArray(context) || context.length < 2) return null;
-  const row = await PrngResearchResult.findOne({ symbol, status: 'COMPLETE' }).lean();
-  if (!row || !row.scannedAt || Date.now() - new Date(row.scannedAt).getTime() > 7 * 24 * 60 * 60 * 1000) return null;
+
+  const now = Date.now();
+  let cached = verifiedCandidateCache.get(symbol);
+
+  if (!cached || now - cached.fetchedAt >= VERIFIED_CANDIDATE_CACHE_TTL_MS) {
+    const row = await PrngResearchResult.findOne({ symbol, status: 'COMPLETE' }).lean();
+    cached = { row, fetchedAt: now };
+    verifiedCandidateCache.set(symbol, cached);
+  }
+
+  const row = cached.row;
+  if (!row || !row.scannedAt || now - new Date(row.scannedAt).getTime() > 7 * 24 * 60 * 60 * 1000) return null;
+
   return (row.candidates || []).find(candidate => candidate.status === 'JACKPOT VERIFIED' &&
     candidate.context.length <= context.length &&
     candidate.context.every((digit, index) => context.slice(-candidate.context.length)[index] === digit)) || null;
