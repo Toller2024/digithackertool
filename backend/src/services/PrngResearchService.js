@@ -28,25 +28,29 @@ export function binomialUpperTail(successes, total, probability = BASELINE) {
   return Math.exp(-2 * total * Math.pow(observed - probability, 2));
 }
 
-export function benjaminiHochberg(items) {
+export function benjaminiYekutieli(items) {
   const sorted = items.map((item, index) => ({ index, p: Math.max(0, Math.min(1, item.p)) }))
     .sort((a, b) => a.p - b.p);
   const adjusted = Array(items.length).fill(1);
+  const dependenceCorrection = sorted.length ? sorted.reduce((sum, _, index) => sum + 1 / (index + 1), 0) : 1;
   let running = 1;
   for (let i = sorted.length - 1; i >= 0; i--) {
-    running = Math.min(running, sorted[i].p * sorted.length / (i + 1));
+    running = Math.min(running, sorted[i].p * sorted.length * dependenceCorrection / (i + 1));
     adjusted[sorted[i].index] = Math.min(1, running);
   }
   return adjusted;
 }
 
 function addContextCounts(map, digits, start, end) {
+  const nextAllowedIndexByContext = new Map();
   for (let i = start; i < end; i++) {
     for (let length = 2; length <= 4; length++) {
       const contextStart = i - length;
       if (contextStart < start) continue;
       const context = digits.slice(contextStart, i);
       const key = context.join('');
+      if (i <= (nextAllowedIndexByContext.get(key) ?? -1)) continue;
+      nextAllowedIndexByContext.set(key, i + length);
       let row = map.get(key);
       if (!row) {
         row = { context, counts: Array(10).fill(0), total: 0 };
@@ -100,7 +104,7 @@ export function analyzeDigitSequence(digits) {
   const validationB = new Map();
   addContextCounts(validationA, valid, discoveryEnd, validationMid);
   addContextCounts(validationB, valid, validationMid, valid.length);
-  const discoveryAdjusted = benjaminiHochberg(discovered.map(c => ({ p: c.discoveryPValue })));
+  const discoveryAdjusted = benjaminiYekutieli(discovered.map(c => ({ p: c.discoveryPValue })));
   const tested = discovered.map((candidate, index) => {
     const a = countCandidateFromMap(validationA, candidate.context, candidate.nextDigit);
     const b = countCandidateFromMap(validationB, candidate.context, candidate.nextDigit);
@@ -108,8 +112,8 @@ export function analyzeDigitSequence(digits) {
       pA: a.samples ? binomialUpperTail(a.hits, a.samples) : 1,
       pB: b.samples ? binomialUpperTail(b.hits, b.samples) : 1 };
   });
-  const adjustedA = benjaminiHochberg(tested.map(c => ({ p: c.pA })));
-  const adjustedB = benjaminiHochberg(tested.map(c => ({ p: c.pB })));
+  const adjustedA = benjaminiYekutieli(tested.map(c => ({ p: c.pA })));
+  const adjustedB = benjaminiYekutieli(tested.map(c => ({ p: c.pB })));
   const results = tested.map((c, index) => {
     const enough = c.a.samples >= MIN_VALIDATION_SAMPLES && c.b.samples >= MIN_VALIDATION_SAMPLES &&
       c.a.hits >= MIN_VALIDATION_HITS && c.b.hits >= MIN_VALIDATION_HITS;
@@ -136,7 +140,7 @@ export function analyzeDigitSequence(digits) {
     .sort((a, b) => (a.status === 'JACKPOT VERIFIED' ? -1 : 0) - (b.status === 'JACKPOT VERIFIED' ? -1 : 0) ||
       Math.max(a.validationAdjustedPValueA, a.validationAdjustedPValueB) - Math.max(b.validationAdjustedPValueA, b.validationAdjustedPValueB))
     .slice(0, MAX_RETURNED_CANDIDATES);
-  return { status: 'COMPLETE', significanceMethod: 'HOEFFDING_UPPER_BOUND_WITH_BH_CORRECTION', totalTicks: valid.length, discoveryTicks: discoveryEnd,
+  return { status: 'COMPLETE', significanceMethod: 'NON_OVERLAPPING_CONTEXTS_WITH_HOEFFDING_AND_BY_CORRECTION', totalTicks: valid.length, discoveryTicks: discoveryEnd,
     validationTicks: valid.length - discoveryEnd, candidates: results };
 }
 
