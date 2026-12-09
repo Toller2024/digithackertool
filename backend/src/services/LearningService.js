@@ -287,6 +287,8 @@ export function processTickForLearning({
             transitionSamples:
               existing.transitionSamples,
 
+            researchInfluence: existing.researchInfluence || null,
+
             timePattern:
               timePatternAlert,
 
