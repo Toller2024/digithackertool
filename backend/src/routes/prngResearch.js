@@ -1,5 +1,6 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
+import requireAuth from '../middleware/requireAuth.js';
 import {
   PRNG_RESEARCH_SYMBOLS,
   getPrngResearchStatus,
@@ -25,7 +26,7 @@ router.get('/status', async (req, res) => {
   }
 });
 
-router.post('/scan', rateLimit({ windowMs: 10 * 60 * 1000, max: 1, standardHeaders: true, legacyHeaders: false }), async (req, res) => {
+router.post('/scan', requireAuth, rateLimit({ windowMs: 10 * 60 * 1000, max: 1, standardHeaders: true, legacyHeaders: false }), async (req, res) => {
   if (req.body?.confirm !== 'SCAN_PRNG') {
     return res.status(400).json({
       success: false,
