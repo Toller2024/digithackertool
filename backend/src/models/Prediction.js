@@ -143,6 +143,11 @@ const predictionSchema = new mongoose.Schema(
       default: 0
     },
 
+    researchInfluence: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null
+    },
+
     /*
      * Time prediction was created.
      */
