@@ -136,7 +136,7 @@ export default function Dashboard() {
         verifiedPrngAlerts.current = nextKeys;
         researchInitialized.current = true;
         setPrngResearch(results);
-        if (prngScanActive.current && results.every(row => row.status !== 'SCANNING')) {
+        if (prngScanActive.current && results.length > 0 && results.every(row => row.status !== 'SCANNING')) {
           prngScanActive.current = false;
           setPrngScanBusy(false);
         }
