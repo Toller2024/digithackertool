@@ -12,6 +12,7 @@ import authRoutes from './routes/auth.js';
 import userRoutes from './routes/user.js';
 import tickRoutes from './routes/ticks.js';
 import historicalRoutes from './routes/historical.js';
+import prngResearchRoutes from './routes/prngResearch.js';
 import { resumeHistoricalCollectionOnStartup } from './services/HistoricalCollectionRunner.js';
 
 dotenv.config();
@@ -255,6 +256,11 @@ app.use(
 app.use(
   '/historical',
   historicalRoutes
+);
+
+app.use(
+  '/research/prng',
+  prngResearchRoutes
 );
 
 /*

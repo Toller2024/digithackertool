@@ -114,7 +114,7 @@ async function saveTick(tick) {
      *
      * symbol + epoch
      */
-    await Tick.updateOne(
+    const saveResult = await Tick.updateOne(
       {
         symbol,
         epoch
@@ -136,8 +136,9 @@ async function saveTick(tick) {
     );
 
     console.log(
-      `💾 TICK SAVED ${symbol}: quote=${quote} digit=${digit} epoch=${epoch}`
+      `${saveResult.upsertedCount === 1 ? '💾 NEW TICK' : '↩️ DUPLICATE TICK'} ${symbol}: quote=${quote} digit=${digit} epoch=${epoch}`
     );
+    return { inserted: saveResult.upsertedCount === 1, symbol, epoch, digit };
   } catch (error) {
     /*
      * MongoDB problems must never
@@ -148,6 +149,7 @@ async function saveTick(tick) {
       error?.message ||
         String(error)
     );
+    return { inserted: false, error: true };
   }
 }
 
@@ -464,9 +466,7 @@ router.get(
              * SAVE HISTORICAL MEMORY
              * ==================================
              */
-            await saveTick(
-              tick
-            );
+            const tickSave = await saveTick(tick);
 
             /*
              * ==================================
@@ -475,6 +475,7 @@ router.get(
              */
             try {
               if (
+                tickSave?.inserted &&
                 Number.isInteger(digit) &&
                 Number.isFinite(
                   Number(tick.epoch)

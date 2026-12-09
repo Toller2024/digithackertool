@@ -1,6 +1,8 @@
 import Tick from '../models/Tick.js';
 import Prediction from '../models/Prediction.js';
 import { findTimePatternAlert } from './TimePatternMemoryService.js';
+import { getVerifiedPrngCandidate } from './PrngResearchService.js';
+import { applyVerifiedResearchInfluence } from './ResearchInfluence.js';
 
 /*
  * ==========================================
@@ -1286,8 +1288,12 @@ export async function predictNextDigit(
     });
 
 
-  const probabilities =
-    combined.probabilities;
+  const recentContext = ticks.slice(-4).map(tick => validDigit(tick.digit)).filter(digit => digit !== null);
+  const verifiedResearch = await getVerifiedPrngCandidate(symbol, recentContext);
+  const { probabilities, researchInfluence } = applyVerifiedResearchInfluence(
+    combined.probabilities,
+    verifiedResearch
+  );
 
 
   /*
@@ -1454,6 +1460,8 @@ export async function predictNextDigit(
 
     contextPerformanceSamples:
       performance.contextPredictions,
+
+    researchInfluence,
 
     timePattern:
       timePattern

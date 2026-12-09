@@ -287,6 +287,8 @@ export function processTickForLearning({
             transitionSamples:
               existing.transitionSamples,
 
+            researchInfluence: existing.researchInfluence || null,
+
             timePattern:
               timePatternAlert,
 
@@ -406,6 +408,8 @@ export function processTickForLearning({
           transitionSamples:
             prediction.transitionSamples,
 
+          researchInfluence: prediction.researchInfluence || null,
+
           predictedAt:
             new Date(),
 
@@ -463,6 +467,8 @@ export function processTickForLearning({
 
           transitionSamples:
             prediction.transitionSamples,
+
+          researchInfluence: prediction.researchInfluence || null,
 
           timePattern:
             timePatternAlert ||

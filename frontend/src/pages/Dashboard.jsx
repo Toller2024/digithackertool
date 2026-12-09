@@ -29,6 +29,12 @@ const SYMBOLS = [
 const REQUIRED_TICKS = 30;
 
 export default function Dashboard() {
+  const [prngResearch, setPrngResearch] = useState([]);
+  const [prngScanBusy, setPrngScanBusy] = useState(false);
+  const prngScanActive = useRef(false);
+  const verifiedPrngAlerts = useRef(new Set());
+  const researchInitialized = useRef(false);
+
   const [notificationsEnabled, setNotificationsEnabled] = useState(() =>
     typeof window !== 'undefined' &&
     'Notification' in window &&
@@ -103,6 +109,66 @@ export default function Dashboard() {
       streams.current = {};
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadResearch = async () => {
+      try {
+        const response = await fetch(`${BACKEND_URL}/research/prng/status`);
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (!active || !payload.success) return;
+        const results = payload.results || [];
+        const nextKeys = new Set();
+        for (const row of results) {
+          for (const candidate of row.candidates || []) {
+            if (candidate.status !== 'JACKPOT VERIFIED') continue;
+            const key = `${row.symbol}:${candidate.context.join('')}:${candidate.nextDigit}`;
+            nextKeys.add(key);
+            if (researchInitialized.current && !verifiedPrngAlerts.current.has(key) && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+              new Notification(`DigiHackerTool — JACKPOT VERIFIED · ${row.symbol}`, {
+                body: `Validated output anomaly: context ${candidate.context.join(' → ')} predicted digit ${candidate.nextDigit}. This is statistical evidence, not a guaranteed trade.`,
+                tag: `prng-${key}`
+              });
+            }
+          }
+        }
+        verifiedPrngAlerts.current = nextKeys;
+        researchInitialized.current = true;
+        setPrngResearch(results);
+        if (prngScanActive.current && results.length > 0 && results.every(row => row.status !== 'SCANNING')) {
+          prngScanActive.current = false;
+          setPrngScanBusy(false);
+        }
+      } catch (error) {
+        console.error('PRNG research status unavailable:', error);
+      }
+    };
+    loadResearch();
+    const timer = setInterval(loadResearch, 20000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
+
+  async function startPrngScan() {
+    if (prngScanBusy) return;
+    setPrngScanBusy(true);
+    try {
+      const response = await fetch(`${BACKEND_URL}/research/prng/scan`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: 'SCAN_PRNG' })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Unable to start PRNG scan');
+      prngScanActive.current = true;
+    } catch (error) {
+      console.error('PRNG scan could not start:', error);
+      window.alert(error.message);
+      setPrngScanBusy(false);
+      prngScanActive.current = false;
+    }
+  }
 
   /*
    * ==========================================
@@ -572,6 +638,14 @@ export default function Dashboard() {
           </div>
         ))}
 
+        {prediction.researchInfluence?.influencedSignal && (
+          <div style={styles.timePatternAlert}>
+            <div style={styles.timePatternAlertTitle}>🏆 JACKPOT VERIFIED · SIGNAL INFLUENCE ACTIVE</div>
+            <div style={styles.timePatternAlertDetails}>Context {prediction.researchInfluence.context.join(' → ')} → digit {prediction.researchInfluence.nextDigit}</div>
+            <div style={styles.timePatternAlertEvidence}>Independent holdout samples {prediction.researchInfluence.validationSamples} · observed rate {prediction.researchInfluence.validationRate}% · conservative blend {prediction.researchInfluence.blendWeight * 100}%</div>
+          </div>
+        )}
+
         <div style={styles.predictionHeader}>
           <div style={styles.predictionTitle}>
             Adaptive Prediction
@@ -760,6 +834,41 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+
+      <section style={styles.prngPanel}>
+        <div style={styles.prngHeader}>
+          <div>
+            <div style={styles.prngTitle}>PRNG RESEARCH · JACKPOT WATCH</div>
+            <div style={styles.prngSubtitle}>Historical output-anomaly testing · discovery and two separate holdout checks</div>
+          </div>
+          <button type="button" style={styles.prngButton} onClick={startPrngScan} disabled={prngScanBusy}>
+            {prngScanBusy ? 'Scanning…' : 'Run PRNG scan'}
+          </button>
+        </div>
+        {prngResearch.length === 0 ? (
+          <div style={styles.prngEmpty}>No PRNG research scan has been completed yet. Run a scan to inspect stored historical ticks.</div>
+        ) : (
+          <div style={styles.prngResults}>
+            {prngResearch.map(row => {
+              const verified = (row.candidates || []).filter(item => item.status === 'JACKPOT VERIFIED');
+              const candidates = verified.length ? verified : (row.candidates || []).filter(item => item.status !== 'REJECTED').slice(0, 2);
+              return (
+                <div key={row.symbol} style={styles.prngSymbol}>
+                  <div style={styles.prngSymbolHeader}><strong>{row.symbol}</strong><span>{row.status} · {Number(row.totalTicks || 0).toLocaleString()} ticks</span></div>
+                  {candidates.length === 0 ? <div style={styles.prngEmpty}>No qualifying candidate in the stored scan.</div> : candidates.slice(0, 3).map((item, index) => (
+                    <div key={`${item.context.join('')}-${item.nextDigit}-${index}`} style={styles.prngCandidate}>
+                      <strong>{item.status}</strong> · context {item.context.join(' → ')} → digit {item.nextDigit}
+                      <div style={styles.prngEvidence}>Discovery {item.discoveryRate * 100}% · validation A {item.validationRateA * 100}% ({item.validationSamplesA}) · validation B {item.validationRateB * 100}% ({item.validationSamplesB}) · lift {item.lift}×</div>
+                      <div style={styles.prngEvidence}>BY-adjusted Hoeffding bounds: {Number(item.discoveryAdjustedPValue).toExponential(2)} / {Number(item.validationAdjustedPValueA).toExponential(2)} / {Number(item.validationAdjustedPValueB).toExponential(2)}</div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div style={styles.prngDisclaimer}>A verified finding means a repeatable statistical anomaly in historical outputs. It does not prove access to Deriv’s internal RNG, guarantee a future digit, or guarantee profit. Only VERIFIED findings may influence the model, and the existing ENTRY / WAIT / NO_ENTRY rules remain active.</div>
+      </section>
 
       <div style={styles.grid}>
         {SYMBOLS.map(
@@ -1033,6 +1142,23 @@ const styles = {
     color: '#8f98a8',
     fontSize: '12px'
   },
+
+  prngPanel: {
+    maxWidth: '1000px', margin: '0 auto 28px', padding: '20px', borderRadius: '16px',
+    background: 'rgba(24, 20, 12, 0.88)', border: '1px solid rgba(212, 175, 55, 0.42)',
+    boxSizing: 'border-box'
+  },
+  prngHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px', flexWrap: 'wrap' },
+  prngTitle: { color: '#e7c66a', fontSize: '16px', fontWeight: '800', letterSpacing: '1px' },
+  prngSubtitle: { color: '#a9a08a', fontSize: '12px', marginTop: '5px' },
+  prngButton: { background: '#d4af37', color: '#17130a', border: 0, borderRadius: '8px', padding: '10px 14px', fontWeight: '800', cursor: 'pointer' },
+  prngResults: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', marginTop: '16px' },
+  prngSymbol: { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '10px', padding: '12px' },
+  prngSymbolHeader: { display: 'flex', justifyContent: 'space-between', gap: '8px', color: '#e7c66a', fontSize: '12px' },
+  prngCandidate: { marginTop: '10px', paddingTop: '9px', borderTop: '1px solid rgba(255,255,255,0.08)', color: '#f4e7bd', fontSize: '12px', lineHeight: '1.5' },
+  prngEvidence: { color: '#a9a08a', fontSize: '11px', marginTop: '4px' },
+  prngEmpty: { color: '#a9a08a', fontSize: '12px', marginTop: '12px' },
+  prngDisclaimer: { color: '#8e8777', fontSize: '11px', lineHeight: '1.5', marginTop: '14px' },
 
   grid: {
     maxWidth: '1000px',
