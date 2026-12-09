@@ -25,13 +25,10 @@ export function binomialUpperTail(successes, total, probability = BASELINE) {
   if (total <= 0 || successes <= 0) return successes <= 0 ? 1 : 0;
   if (successes > total) return 0;
   let term = Math.pow(1 - probability, total);
-  let sum = term;
-  for (let k = 0; k < successes; k++) {
+  let sum = successes === 0 ? term : 0;
+  for (let k = 0; k < total; k++) {
     term *= ((total - k) / (k + 1)) * (probability / (1 - probability));
-  }
-  for (let k = successes; k <= total; k++) {
-    if (k > successes) term *= ((total - k + 1) / k) * (probability / (1 - probability));
-    sum += term;
+    if (k + 1 >= successes) sum += term;
   }
   return Math.min(1, sum);
 }
@@ -188,12 +185,9 @@ export async function getPrngResearchStatus() {
 
 export async function getVerifiedPrngCandidate(symbol, context) {
   if (!Array.isArray(context) || context.length < 2) return null;
-  const row = await PrngResearchResult.findOne({
-    symbol, status: 'COMPLETE',
-    candidates: { $elemMatch: { status: 'JACKPOT VERIFIED', context } }
-  }).lean();
-  if (!row) return null;
-  return row.candidates.find(candidate => candidate.status === 'JACKPOT VERIFIED' &&
+  const row = await PrngResearchResult.findOne({ symbol, status: 'COMPLETE' }).lean();
+  if (!row || !row.scannedAt || Date.now() - new Date(row.scannedAt).getTime() > 7 * 24 * 60 * 60 * 1000) return null;
+  return (row.candidates || []).find(candidate => candidate.status === 'JACKPOT VERIFIED' &&
     candidate.context.length <= context.length &&
     candidate.context.every((digit, index) => context.slice(-candidate.context.length)[index] === digit)) || null;
 }
