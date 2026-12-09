@@ -15,6 +15,7 @@ router.get('/status', async (req, res) => {
     res.json({
       success: true,
       researchType: 'historical-output-anomaly',
+      significanceMethod: 'HOEFFDING_UPPER_BOUND_WITH_BH_CORRECTION',
       warning: 'A statistical output anomaly is not proof of an internal PRNG compromise or a profitable trading edge.',
       supportedSymbols: PRNG_RESEARCH_SYMBOLS,
       results
