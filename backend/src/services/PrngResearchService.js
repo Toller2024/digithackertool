@@ -8,7 +8,6 @@ const MIN_DISCOVERY_CONTEXTS = 40;
 const MIN_DISCOVERY_HITS = 8;
 const MIN_VALIDATION_SAMPLES = 50;
 const MIN_VALIDATION_HITS = 10;
-const MAX_DISCOVERY_CANDIDATES = 5000;
 const MAX_RETURNED_CANDIDATES = 100;
 const ADJUSTED_ALPHA = 0.01;
 const MIN_LIFT = 1.5;
@@ -20,17 +19,13 @@ export function wilsonLowerBound(successes, total, z = 1.96) {
   return (p + z2 / (2 * total) - z * Math.sqrt((p * (1 - p) + z2 / (4 * total)) / total)) / (1 + z2 / total);
 }
 
-// One-sided binomial upper-tail probability under a 10% null.
+// Conservative Hoeffding upper bound for a one-sided binomial test.
 export function binomialUpperTail(successes, total, probability = BASELINE) {
-  if (total <= 0 || successes <= 0) return successes <= 0 ? 1 : 0;
+  if (total <= 0 || successes <= 0) return 1;
   if (successes > total) return 0;
-  let term = Math.pow(1 - probability, total);
-  let sum = successes === 0 ? term : 0;
-  for (let k = 0; k < total; k++) {
-    term *= ((total - k) / (k + 1)) * (probability / (1 - probability));
-    if (k + 1 >= successes) sum += term;
-  }
-  return Math.min(1, sum);
+  const observed = successes / total;
+  if (observed <= probability) return 1;
+  return Math.exp(-2 * total * Math.pow(observed - probability, 2));
 }
 
 export function benjaminiHochberg(items) {
@@ -84,25 +79,13 @@ function buildCandidates(digits, discoveryEnd) {
     }
   }
   candidates.sort((a, b) => a.discoveryPValue - b.discoveryPValue);
-  return candidates.slice(0, MAX_DISCOVERY_CANDIDATES);
+  return candidates;
 }
 
-function countCandidate(digits, start, end, context, nextDigit) {
-  let samples = 0;
-  let hits = 0;
-  for (let i = start + context.length; i < end; i++) {
-    let matches = true;
-    for (let j = 0; j < context.length; j++) {
-      if (digits[i - context.length + j] !== context[j]) {
-        matches = false;
-        break;
-      }
-    }
-    if (matches) {
-      samples++;
-      if (digits[i] === nextDigit) hits++;
-    }
-  }
+function countCandidateFromMap(map, context, nextDigit) {
+  const row = map.get(context.join(''));
+  const samples = row?.total || 0;
+  const hits = row?.counts[nextDigit] || 0;
   return { samples, hits, rate: samples ? hits / samples : 0 };
 }
 
@@ -114,10 +97,14 @@ export function analyzeDigitSequence(digits) {
   const discoveryEnd = Math.floor(valid.length * DISCOVERY_FRACTION);
   const validationMid = discoveryEnd + Math.floor((valid.length - discoveryEnd) / 2);
   const discovered = buildCandidates(valid, discoveryEnd);
+  const validationA = new Map();
+  const validationB = new Map();
+  addContextCounts(validationA, valid, discoveryEnd, validationMid);
+  addContextCounts(validationB, valid, validationMid, valid.length);
   const discoveryAdjusted = benjaminiHochberg(discovered.map(c => ({ p: c.discoveryPValue })));
   const tested = discovered.map((candidate, index) => {
-    const a = countCandidate(valid, discoveryEnd, validationMid, candidate.context, candidate.nextDigit);
-    const b = countCandidate(valid, validationMid, valid.length, candidate.context, candidate.nextDigit);
+    const a = countCandidateFromMap(validationA, candidate.context, candidate.nextDigit);
+    const b = countCandidateFromMap(validationB, candidate.context, candidate.nextDigit);
     return { ...candidate, discoveryAdjustedPValue: discoveryAdjusted[index], a, b,
       pA: a.samples ? binomialUpperTail(a.hits, a.samples) : 1,
       pB: b.samples ? binomialUpperTail(b.hits, b.samples) : 1 };
