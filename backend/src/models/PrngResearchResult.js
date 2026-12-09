@@ -27,7 +27,7 @@ const candidateSchema = new mongoose.Schema({
 
 const prngResearchSchema = new mongoose.Schema({
   symbol: { type: String, required: true, unique: true, index: true },
-  status: { type: String, enum: ['NOT_SCANNED', 'SCANNING', 'COMPLETE', 'ERROR'], default: 'NOT_SCANNED' },
+  status: { type: String, enum: ['NOT_SCANNED', 'SCANNING', 'COMPLETE', 'INSUFFICIENT_DATA', 'ERROR'], default: 'NOT_SCANNED' },
   scanVersion: { type: Number, default: 1 },
   totalTicks: { type: Number, default: 0 },
   discoveryTicks: { type: Number, default: 0 },
