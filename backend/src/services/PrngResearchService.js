@@ -137,7 +137,7 @@ export function analyzeDigitSequence(digits) {
     .sort((a, b) => (a.status === 'JACKPOT VERIFIED' ? -1 : 0) - (b.status === 'JACKPOT VERIFIED' ? -1 : 0) ||
       Math.max(a.validationAdjustedPValueA, a.validationAdjustedPValueB) - Math.max(b.validationAdjustedPValueA, b.validationAdjustedPValueB))
     .slice(0, MAX_RETURNED_CANDIDATES);
-  return { status: 'COMPLETE', totalTicks: valid.length, discoveryTicks: discoveryEnd,
+  return { status: 'COMPLETE', significanceMethod: 'HOEFFDING_UPPER_BOUND_WITH_BH_CORRECTION', totalTicks: valid.length, discoveryTicks: discoveryEnd,
     validationTicks: valid.length - discoveryEnd, candidates: results };
 }
 
