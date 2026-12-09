@@ -852,7 +852,7 @@ export default function Dashboard() {
                     <div key={`${item.context.join('')}-${item.nextDigit}-${index}`} style={styles.prngCandidate}>
                       <strong>{item.status}</strong> · context {item.context.join(' → ')} → digit {item.nextDigit}
                       <div style={styles.prngEvidence}>Discovery {item.discoveryRate * 100}% · validation A {item.validationRateA * 100}% ({item.validationSamplesA}) · validation B {item.validationRateB * 100}% ({item.validationSamplesB}) · lift {item.lift}×</div>
-                      <div style={styles.prngEvidence}>BH-adjusted Hoeffding bounds: {Number(item.discoveryAdjustedPValue).toExponential(2)} / {Number(item.validationAdjustedPValueA).toExponential(2)} / {Number(item.validationAdjustedPValueB).toExponential(2)}</div>
+                      <div style={styles.prngEvidence}>BY-adjusted Hoeffding bounds: {Number(item.discoveryAdjustedPValue).toExponential(2)} / {Number(item.validationAdjustedPValueA).toExponential(2)} / {Number(item.validationAdjustedPValueB).toExponential(2)}</div>
                     </div>
                   ))}
                 </div>
