@@ -631,6 +631,14 @@ export default function Dashboard() {
           </div>
         ))}
 
+        {prediction.researchInfluence?.influencedSignal && (
+          <div style={styles.timePatternAlert}>
+            <div style={styles.timePatternAlertTitle}>🏆 JACKPOT VERIFIED · SIGNAL INFLUENCE ACTIVE</div>
+            <div style={styles.timePatternAlertDetails}>Context {prediction.researchInfluence.context.join(' → ')} → digit {prediction.researchInfluence.nextDigit}</div>
+            <div style={styles.timePatternAlertEvidence}>Independent holdout samples {prediction.researchInfluence.validationSamples} · observed rate {prediction.researchInfluence.validationRate}% · conservative blend {prediction.researchInfluence.blendWeight * 100}%</div>
+          </div>
+        )}
+
         <div style={styles.predictionHeader}>
           <div style={styles.predictionTitle}>
             Adaptive Prediction
@@ -844,7 +852,7 @@ export default function Dashboard() {
                     <div key={`${item.context.join('')}-${item.nextDigit}-${index}`} style={styles.prngCandidate}>
                       <strong>{item.status}</strong> · context {item.context.join(' → ')} → digit {item.nextDigit}
                       <div style={styles.prngEvidence}>Discovery {item.discoveryRate * 100}% · validation A {item.validationRateA * 100}% ({item.validationSamplesA}) · validation B {item.validationRateB * 100}% ({item.validationSamplesB}) · lift {item.lift}×</div>
-                      <div style={styles.prngEvidence}>Adjusted significance bounds: {Number(item.discoveryAdjustedPValue).toExponential(2)} / {Number(item.validationAdjustedPValueA).toExponential(2)} / {Number(item.validationAdjustedPValueB).toExponential(2)}</div>
+                      <div style={styles.prngEvidence}>BH-adjusted Hoeffding bounds: {Number(item.discoveryAdjustedPValue).toExponential(2)} / {Number(item.validationAdjustedPValueA).toExponential(2)} / {Number(item.validationAdjustedPValueB).toExponential(2)}</div>
                     </div>
                   ))}
                 </div>
