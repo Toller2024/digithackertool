@@ -155,6 +155,7 @@ export default function Dashboard() {
     try {
       const response = await fetch(`${BACKEND_URL}/research/prng/scan`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirm: 'SCAN_PRNG' })
       });
