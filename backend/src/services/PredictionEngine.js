@@ -1,6 +1,7 @@
 import Tick from '../models/Tick.js';
 import Prediction from '../models/Prediction.js';
 import { findTimePatternAlert } from './TimePatternMemoryService.js';
+import { getVerifiedPrngCandidate } from './PrngResearchService.js';
 
 /*
  * ==========================================
@@ -1287,7 +1288,38 @@ export async function predictNextDigit(
 
 
   const probabilities =
-    combined.probabilities;
+    [...combined.probabilities];
+
+  // Only a recently scanned, independently validated candidate can influence this prediction.
+  const recentContext = ticks.slice(-4).map(tick => validDigit(tick.digit)).filter(digit => digit !== null);
+  const verifiedResearch = await getVerifiedPrngCandidate(symbol, recentContext);
+  let researchInfluence = null;
+  if (verifiedResearch) {
+    const validationSamples = verifiedResearch.validationSamplesA + verifiedResearch.validationSamplesB;
+    const validationHits = verifiedResearch.validationHitsA + verifiedResearch.validationHitsB;
+    const observedRate = validationSamples > 0 ? validationHits / validationSamples : 0;
+    const targetDigit = verifiedResearch.nextDigit;
+    const previousTargetProbability = probabilities[targetDigit] || 0;
+    const blendedTargetProbability = (previousTargetProbability * 0.75) + (observedRate * 0.25);
+    const remainingScale = previousTargetProbability < 1 ? (1 - blendedTargetProbability) / (1 - previousTargetProbability) : 0;
+    for (let digit = 0; digit < DIGIT_COUNT; digit++) {
+      if (digit === targetDigit) probabilities[digit] = blendedTargetProbability;
+      else probabilities[digit] *= remainingScale;
+    }
+    const normalizedTotal = probabilities.reduce((sum, value) => sum + value, 0);
+    if (normalizedTotal > 0) {
+      for (let digit = 0; digit < DIGIT_COUNT; digit++) probabilities[digit] /= normalizedTotal;
+    }
+    researchInfluence = {
+      status: 'JACKPOT VERIFIED',
+      context: verifiedResearch.context,
+      nextDigit: targetDigit,
+      validationSamples,
+      validationRate: Number((observedRate * 100).toFixed(2)),
+      blendWeight: 0.25,
+      influencedSignal: true
+    };
+  }
 
 
   /*
@@ -1454,6 +1486,8 @@ export async function predictNextDigit(
 
     contextPerformanceSamples:
       performance.contextPredictions,
+
+    researchInfluence,
 
     timePattern:
       timePattern
