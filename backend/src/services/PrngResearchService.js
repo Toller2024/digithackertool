@@ -152,7 +152,7 @@ export async function scanPrngSymbol(symbol) {
     const candidates = analysis.candidates.map(candidate => ({ ...candidate, lastSeenEpoch: null }));
     const result = await PrngResearchResult.findOneAndUpdate(
       { symbol },
-      { $set: { status: analysis.status === 'INSUFFICIENT_DATA' ? 'COMPLETE' : 'COMPLETE',
+      { $set: { status: analysis.status === 'INSUFFICIENT_DATA' ? 'INSUFFICIENT_DATA' : 'COMPLETE',
         totalTicks: analysis.totalTicks, discoveryTicks: analysis.discoveryTicks || 0,
         validationTicks: analysis.validationTicks || 0, candidates,
         scannedAt: new Date(), scanVersion: 1, error: null } },
