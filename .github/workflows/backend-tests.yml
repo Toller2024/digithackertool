@@ -12,6 +12,8 @@ on:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: backend
@@ -24,7 +26,17 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      - name: Synchronize backend lockfile
+        run: |
+          npm install --package-lock-only
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "Sync backend package lockfile"
+            git push
+          fi
       - name: Install backend dependencies
-        run: npm install
+        run: npm ci
       - name: Run backend tests
         run: npm test
